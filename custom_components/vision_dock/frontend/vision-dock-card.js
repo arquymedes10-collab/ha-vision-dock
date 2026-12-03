@@ -405,9 +405,11 @@ export class VisionDockCardEditor extends HTMLElement {
 
   _render() {
     const cameras = this._getEntities("camera");
-    const entities = [
+    const lightSwitchEntities = [
       ...this._getEntities("light"),
       ...this._getEntities("switch"),
+    ];
+    const otherEntities = [
       ...this._getEntities("cover"),
       ...this._getEntities("lock"),
       ...this._getEntities("siren"),
@@ -415,6 +417,16 @@ export class VisionDockCardEditor extends HTMLElement {
       ...this._getEntities("button"),
       ...this._getEntities("input_boolean"),
     ];
+    const entities = [...lightSwitchEntities, ...otherEntities];
+    const renderEntityOpts = (ids) =>
+      ids
+        .map((id) => {
+          const fn = this._hass?.states?.[id]?.attributes?.friendly_name;
+          return `<option value="${escapeHtml(id)}">${escapeHtml(
+            fn ? `${fn} (${id})` : id
+          )}</option>`;
+        })
+        .join("");
     const buttons = this._config.buttons || [];
     const ptz = this._config.ptz || { enabled: false, mode: "onvif", show_inline: false };
 
@@ -461,9 +473,18 @@ export class VisionDockCardEditor extends HTMLElement {
         }
         .ed-row {
           display: grid;
-          grid-template-columns: 1fr 1fr 1fr 1fr auto;
+          grid-template-columns: 1fr 0.9fr 0.9fr 1.1fr 0.7fr auto;
           gap: 6px;
           align-items: center;
+        }
+        .ed-row input, .ed-row select {
+          padding: 6px 8px;
+          border-radius: 6px;
+          border: 1px solid var(--divider-color, #444);
+          background: var(--card-background-color, #1c1c1c);
+          color: var(--primary-text-color, #fff);
+          min-width: 0;
+          font-size: 12px;
         }
         .ed-btn {
           padding: 6px 10px;
@@ -522,13 +543,31 @@ export class VisionDockCardEditor extends HTMLElement {
           <strong>Botões Abaixo da Câmera</strong>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <select id="ce-add-ent" style="flex:1;padding:7px;border-radius:8px;background:var(--card-background-color,#1c1c1c);color:var(--primary-text-color,#fff);border:1px solid var(--divider-color,#444);">
-              <option value="">Adicionar entidade (luz, portão, sirene...)</option>
-              ${entities.map((id) => `<option value="${escapeHtml(id)}">${escapeHtml(id)}</option>`).join("")}
+              <option value="">Adicionar entidade (luz, interruptor, portão…)</option>
+              ${
+                lightSwitchEntities.length > 0
+                  ? `<optgroup label="Luzes e Interruptores">${renderEntityOpts(
+                      lightSwitchEntities
+                    )}</optgroup>`
+                  : ""
+              }
+              ${
+                otherEntities.length > 0
+                  ? `<optgroup label="Portões, Sirenes e Scripts">${renderEntityOpts(
+                      otherEntities
+                    )}</optgroup>`
+                  : ""
+              }
             </select>
             <button class="ed-btn" id="ce-add-ent-btn" type="button">+ Entidade</button>
+            <button class="ed-btn" id="ce-add-light" type="button">+ Luz / Interruptor</button>
             <button class="ed-btn" id="ce-add-snap" type="button">+ Foto</button>
             <button class="ed-btn" id="ce-add-ptz" type="button">+ PTZ</button>
           </div>
+
+          <datalist id="ce-entities-datalist">
+            ${entities.map((id) => `<option value="${escapeHtml(id)}"></option>`).join("")}
+          </datalist>
 
           ${buttons
             .map(
@@ -544,11 +583,18 @@ export class VisionDockCardEditor extends HTMLElement {
                 <option value="ptz-toggle" ${b.action_type === "ptz-toggle" ? "selected" : ""}>PTZ</option>
                 <option value="fullscreen" ${b.action_type === "fullscreen" ? "selected" : ""}>Ampliar</option>
               </select>
-              <input type="text" data-f="${
+              <input type="text" list="ce-entities-datalist" data-f="${
                 b.action_type === "call-service" ? "service" : "entity_id"
               }" value="${escapeHtml(
                 b.action_type === "call-service" ? b.service || "" : b.entity_id || ""
               )}" placeholder="Entidade / Serviço" />
+              <select data-f="color">
+                <option value="auto" ${(b.color || "auto") === "auto" ? "selected" : ""}>Auto</option>
+                <option value="amber" ${b.color === "amber" ? "selected" : ""}>Âmbar</option>
+                <option value="emerald" ${b.color === "emerald" ? "selected" : ""}>Verde</option>
+                <option value="rose" ${b.color === "rose" ? "selected" : ""}>Vermelho</option>
+                <option value="sky" ${b.color === "sky" ? "selected" : ""}>Azul</option>
+              </select>
               <button class="ed-btn" data-del="${i}" type="button">✕</button>
             </div>
           `
@@ -605,6 +651,21 @@ export class VisionDockCardEditor extends HTMLElement {
       const val = this.shadowRoot.getElementById("ce-add-ent")?.value;
       if (!val) return;
       this._config.buttons = [...(this._config.buttons || []), suggestButtonFromEntity(val, this._hass)];
+      this._fireConfigChanged();
+      this._render();
+    });
+
+    this.shadowRoot.getElementById("ce-add-light")?.addEventListener("click", () => {
+      this._config.buttons = [
+        ...(this._config.buttons || []),
+        {
+          label: "Luz",
+          icon: "mdi:light-switch",
+          action_type: "toggle",
+          entity_id: lightSwitchEntities[0] || "",
+          color: "amber",
+        },
+      ];
       this._fireConfigChanged();
       this._render();
     });

@@ -2,7 +2,7 @@
  * Vision Dock - Shared Glassmorphism Design System, Icon Helpers & Camera Tile Component
  */
 
-export const VERSION = "1.0.0";
+export const VERSION = "1.1.0";
 
 const SVG_ICONS = {
   "mdi:cctv":
@@ -15,6 +15,10 @@ const SVG_ICONS = {
     '<path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12 19 6.41z"/>',
   "mdi:lightbulb":
     '<path d="M12 2a7 7 0 0 0-7 7c0 2.38 1.19 4.47 3 5.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26c1.81-1.27 3-3.36 3-5.74a7 7 0 0 0-7-7M9 21a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-1H9v1z"/>',
+  "mdi:lightbulb-on":
+    '<path d="M12 2a7 7 0 0 0-7 7c0 2.38 1.19 4.47 3 5.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26c1.81-1.27 3-3.36 3-5.74a7 7 0 0 0-7-7M9 21a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-1H9v1z"/>',
+  "mdi:light-switch":
+    '<path d="M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2m0 2v16h10V4H7m3 4h4v8h-4V8m1 1v3h2V9h-2z"/>',
   "mdi:gate":
     '<path d="M9 6v12H7V6h2m4 0v12h-2V6h2m4 0v12h-2V6h2M3 4h2v16H3V4m16 0h2v16h-2V4M5 10h14v2H5v-2z"/>',
   "mdi:lock":
@@ -115,10 +119,18 @@ export function suggestButtonFromEntity(entityId, hass) {
   const stateObj = hass?.states?.[entityId];
   const friendly = stateObj?.attributes?.friendly_name || entityId.split(".")[1] || "Ação";
   const shortLabel = friendly.length > 14 ? friendly.slice(0, 13) + "…" : friendly;
+  const searchName = `${entityId} ${friendly}`.toLowerCase();
+  const looksLikeLightSwitch =
+    domain === "switch" &&
+    /(luz|light|lamp|led|spot|teto|abajur|ilumin|luminaria|interruptor|refletor)/.test(
+      searchName
+    );
 
   const domainMap = {
     light: { icon: "mdi:lightbulb", action_type: "toggle", color: "amber" },
-    switch: { icon: "mdi:power", action_type: "toggle", color: "emerald" },
+    switch: looksLikeLightSwitch
+      ? { icon: "mdi:light-switch", action_type: "toggle", color: "amber" }
+      : { icon: "mdi:power", action_type: "toggle", color: "emerald" },
     cover: { icon: "mdi:gate", action_type: "toggle", color: "emerald" },
     lock: { icon: "mdi:lock", action_type: "toggle", color: "emerald" },
     siren: { icon: "mdi:alarm-light", action_type: "toggle", color: "rose" },
@@ -687,6 +699,33 @@ export const SHARED_STYLES = `
     line-height: 1.1;
   }
 
+  .vd-btn-dot {
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: rgba(148, 163, 184, 0.38);
+  }
+
+  .vd-ctrl-btn.is-active .vd-btn-dot {
+    background: currentColor;
+    box-shadow: 0 0 8px currentColor;
+  }
+
+  .vd-ctrl-btn.is-add-btn {
+    border-style: dashed;
+    border-color: rgba(56, 189, 248, 0.42);
+    color: #7dd3fc;
+    background: rgba(56, 189, 248, 0.06);
+  }
+
+  .vd-ctrl-btn.is-add-btn:hover {
+    background: rgba(56, 189, 248, 0.16);
+    border-color: rgba(56, 189, 248, 0.65);
+  }
+
   .vd-ctrl-btn.is-active.accent-amber {
     background: rgba(251, 191, 36, 0.18);
     border-color: rgba(251, 191, 36, 0.55);
@@ -1198,24 +1237,38 @@ export class VisionDockCameraTile extends HTMLElement {
       return;
     }
 
-    row.innerHTML = buttons
-      .map((btn, idx) => {
-        const stateObj = btn.entity_id ? this._hass?.states?.[btn.entity_id] : null;
-        const active =
-          btn.action_type === "ptz-toggle" ? this._ptzOpen : isEntityActive(stateObj);
-        const accent = getEntityAccent(btn.entity_id, stateObj, btn.color);
-        return `
-          <button
-            class="vd-ctrl-btn ${active ? `is-active accent-${escapeHtml(accent)}` : ""}"
-            data-btn-index="${idx}"
-            title="${escapeHtml(btn.label)}"
-          >
-            ${renderIcon(btn.icon, 19)}
-            <span class="vd-ctrl-label">${escapeHtml(btn.label)}</span>
-          </button>
-        `;
-      })
-      .join("");
+    row.innerHTML =
+      buttons
+        .map((btn, idx) => {
+          const stateObj = btn.entity_id ? this._hass?.states?.[btn.entity_id] : null;
+          const active =
+            btn.action_type === "ptz-toggle" ? this._ptzOpen : isEntityActive(stateObj);
+          const accent = getEntityAccent(btn.entity_id, stateObj, btn.color);
+          const showDot = Boolean(btn.entity_id);
+          return `
+            <button
+              class="vd-ctrl-btn ${active ? `is-active accent-${escapeHtml(accent)}` : ""}"
+              data-btn-index="${idx}"
+              title="${escapeHtml(btn.label)}"
+            >
+              ${showDot ? '<span class="vd-btn-dot"></span>' : ""}
+              ${renderIcon(btn.icon, 19)}
+              <span class="vd-ctrl-label">${escapeHtml(btn.label)}</span>
+            </button>
+          `;
+        })
+        .join("") +
+      (this._editMode
+        ? `<button class="vd-ctrl-btn is-add-btn" id="btn-add-inline" title="Adicionar botão (Luz, Interruptor, Portão…)">
+            ${renderIcon("mdi:plus", 18)}
+            <span class="vd-ctrl-label">Botão</span>
+          </button>`
+        : "");
+
+    row.querySelector("#btn-add-inline")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this._emit("tile-edit");
+    });
 
     row.querySelectorAll("[data-btn-index]").forEach((el) => {
       el.addEventListener("click", (e) => {

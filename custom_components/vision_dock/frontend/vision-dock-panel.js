@@ -389,7 +389,7 @@ const PANEL_STYLES = `
 
   .vd-btn-editor-row {
     display: grid;
-    grid-template-columns: 1.1fr 1fr 1fr 1.2fr auto;
+    grid-template-columns: 1fr 0.9fr 0.95fr 1.15fr 0.75fr auto;
     gap: 8px;
     align-items: center;
     padding: 8px;
@@ -1067,18 +1067,37 @@ export class VisionDockPanel extends HTMLElement {
   _renderCameraEditorModal(root) {
     const draft = this._editingDraft;
     const cameraEntities = this._getAllEntities("camera");
-    const controllableEntities = [
+    const lightSwitchEntities = [
       ...this._getAllEntities("light"),
       ...this._getAllEntities("switch"),
+    ];
+    const securityEntities = [
       ...this._getAllEntities("cover"),
       ...this._getAllEntities("lock"),
       ...this._getAllEntities("siren"),
+    ];
+    const automationEntities = [
       ...this._getAllEntities("script"),
       ...this._getAllEntities("button"),
       ...this._getAllEntities("input_button"),
       ...this._getAllEntities("input_boolean"),
       ...this._getAllEntities("fan"),
     ];
+    const controllableEntities = [
+      ...lightSwitchEntities,
+      ...securityEntities,
+      ...automationEntities,
+    ];
+
+    const renderEntityOpts = (ids) =>
+      ids
+        .map((id) => {
+          const fn = this._hass?.states?.[id]?.attributes?.friendly_name;
+          return `<option value="${escapeHtml(id)}">${escapeHtml(
+            fn ? `${fn} (${id})` : id
+          )}</option>`;
+        })
+        .join("");
 
     const ptzEntities = [
       ...this._getAllEntities("button"),
@@ -1173,6 +1192,7 @@ export class VisionDockPanel extends HTMLElement {
               </div>
 
               <div class="vd-quick-chips">
+                <button class="vd-chip" data-quick-btn="light">+ Luz / Interruptor</button>
                 <button class="vd-chip" data-quick-btn="snapshot">+ Foto</button>
                 <button class="vd-chip" data-quick-btn="record">+ Gravar</button>
                 <button class="vd-chip" data-quick-btn="ptz-toggle">+ Botão PTZ</button>
@@ -1186,17 +1206,30 @@ export class VisionDockPanel extends HTMLElement {
                   ? `
                 <div class="vd-form-grid" style="align-items:end;">
                   <div class="vd-field">
-                    <label>Adicionar Botão de Entidade (Luz, Portão, Sirene, Script…)</label>
+                    <label>Adicionar Botão de Entidade (Luz, Interruptor, Portão, Sirene…)</label>
                     <select id="ed-add-entity-select">
                       <option value="">Escolha uma entidade…</option>
-                      ${controllableEntities
-                        .map((id) => {
-                          const fn = this._hass?.states?.[id]?.attributes?.friendly_name;
-                          return `<option value="${escapeHtml(id)}">${escapeHtml(
-                            fn ? `${fn} (${id})` : id
-                          )}</option>`;
-                        })
-                        .join("")}
+                      ${
+                        lightSwitchEntities.length > 0
+                          ? `<optgroup label="Luzes e Interruptores">${renderEntityOpts(
+                              lightSwitchEntities
+                            )}</optgroup>`
+                          : ""
+                      }
+                      ${
+                        securityEntities.length > 0
+                          ? `<optgroup label="Portões, Fechaduras e Sirenes">${renderEntityOpts(
+                              securityEntities
+                            )}</optgroup>`
+                          : ""
+                      }
+                      ${
+                        automationEntities.length > 0
+                          ? `<optgroup label="Scripts e Outros">${renderEntityOpts(
+                              automationEntities
+                            )}</optgroup>`
+                          : ""
+                      }
                     </select>
                   </div>
                   <div>
@@ -1208,6 +1241,10 @@ export class VisionDockPanel extends HTMLElement {
               `
                   : ""
               }
+
+              <datalist id="vd-ctrl-entities-datalist">
+                ${controllableEntities.map((id) => `<option value="${escapeHtml(id)}"></option>`).join("")}
+              </datalist>
 
               <div class="vd-btn-list" id="ed-btn-list">
                 ${(draft.buttons || [])
@@ -1229,13 +1266,20 @@ export class VisionDockPanel extends HTMLElement {
                       <option value="fullscreen" ${btn.action_type === "fullscreen" ? "selected" : ""}>Tela Cheia</option>
                       <option value="more-info" ${btn.action_type === "more-info" ? "selected" : ""}>Detalhes</option>
                     </select>
-                    <input type="text" data-bfield="${
+                    <input type="text" list="vd-ctrl-entities-datalist" data-bfield="${
                       btn.action_type === "call-service" ? "service" : "entity_id"
                     }" value="${escapeHtml(
                       btn.action_type === "call-service" ? btn.service : btn.entity_id
                     )}" placeholder="${
-                      btn.action_type === "call-service" ? "script.abrir_portao" : "light.garagem"
+                      btn.action_type === "call-service" ? "script.abrir_portao" : "switch.luz_cozinha"
                     }" />
+                    <select data-bfield="color" title="Cor quando ativo">
+                      <option value="auto" ${(btn.color || "auto") === "auto" ? "selected" : ""}>Cor: Auto</option>
+                      <option value="amber" ${btn.color === "amber" ? "selected" : ""}>Âmbar (Luz)</option>
+                      <option value="emerald" ${btn.color === "emerald" ? "selected" : ""}>Verde</option>
+                      <option value="rose" ${btn.color === "rose" ? "selected" : ""}>Vermelho</option>
+                      <option value="sky" ${btn.color === "sky" ? "selected" : ""}>Azul</option>
+                    </select>
                     <div style="display:flex;gap:4px;">
                       <button class="vd-edit-btn" data-bmove="-1" type="button">▲</button>
                       <button class="vd-edit-btn" data-bmove="1" type="button">▼</button>
@@ -1360,6 +1404,13 @@ export class VisionDockPanel extends HTMLElement {
       chip.addEventListener("click", () => {
         const type = chip.getAttribute("data-quick-btn");
         const presets = {
+          light: {
+            label: "Luz",
+            icon: "mdi:light-switch",
+            action_type: "toggle",
+            entity_id: lightSwitchEntities[0] || "",
+            color: "amber",
+          },
           snapshot: { label: "Foto", icon: "mdi:camera", action_type: "snapshot" },
           record: { label: "Gravar", icon: "mdi:record-rec", action_type: "record", color: "rose" },
           "ptz-toggle": { label: "PTZ", icon: "mdi:pan", action_type: "ptz-toggle" },
