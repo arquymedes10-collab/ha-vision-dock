@@ -1,0 +1,33 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Configurar Vision Dock",
+        "description": "Configure o painel lateral de câmeras no seu Home Assistant.",
+        "data": {
+          "sidebar_title": "Nome no menu lateral",
+          "sidebar_icon": "Ícone do menu lateral",
+          "default_columns": "Colunas padrão no grid",
+          "require_admin": "Restringir painel apenas a administradores"
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "O Vision Dock já está configurado."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opções do Vision Dock",
+        "description": "Personalize o comportamento e a aparência do painel no menu lateral.",
+        "data": {
+          "sidebar_title": "Nome no menu lateral",
+          "sidebar_icon": "Ícone do menu lateral",
+          "default_columns": "Colunas padrão no grid",
+          "require_admin": "Restringir painel apenas a administradores"
+        }
+      }
+    }
+  }
+}

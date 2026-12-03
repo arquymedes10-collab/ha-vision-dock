@@ -1,0 +1,33 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up Vision Dock",
+        "description": "Configure your Camera Command Center sidebar panel in Home Assistant.",
+        "data": {
+          "sidebar_title": "Sidebar title",
+          "sidebar_icon": "Sidebar icon",
+          "default_columns": "Default grid columns",
+          "require_admin": "Require admin permissions"
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Vision Dock is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Vision Dock Options",
+        "description": "Customize the sidebar panel settings.",
+        "data": {
+          "sidebar_title": "Sidebar title",
+          "sidebar_icon": "Sidebar icon",
+          "default_columns": "Default grid columns",
+          "require_admin": "Require admin permissions"
+        }
+      }
+    }
+  }
+}

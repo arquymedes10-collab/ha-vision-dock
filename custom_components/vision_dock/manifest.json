@@ -1,0 +1,12 @@
+{
+  "domain": "vision_dock",
+  "name": "Vision Dock",
+  "codeowners": ["@arquymedes10-collab"],
+  "config_flow": true,
+  "dependencies": ["frontend", "http", "panel_custom", "websocket_api"],
+  "documentation": "https://github.com/arquymedes10-collab/ha-vision-dock",
+  "integration_type": "helper",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/arquymedes10-collab/ha-vision-dock/issues",
+  "version": "1.0.0"
+}
